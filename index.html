@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#d62828">
+<meta name="color-scheme" content="only light">
 <title>Order online</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--brand:#d62828;--ink:#2b0f0f;--accent:#f0a202;--bg:#fbf6ef;--card:#fff;--txt:#2b1d17;--line:#eadfce;--mut:#7d6e62;--ok:#1d7a3e;--r:20px;--head:"Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif;--font:"Plus Jakarta Sans",system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#15110f;--card:#211b18;--txt:#f6ece3;--line:#342c27;--mut:#a89b8f}}
+/* Colours are the same on every device. The phone's dark mode no longer changes them.
+   Change them from Admin > Look and feel (main, dark, accent, text, background, card). */
+:root{color-scheme:only light;--brand:#d62828;--ink:#2b0f0f;--accent:#f0a202;--bg:#fbf6ef;--card:#ffffff;--txt:#2b1d17;--line:color-mix(in srgb,var(--txt) 14%,var(--bg));--mut:color-mix(in srgb,var(--txt) 58%,var(--bg));--ok:#1d7a3e;--r:20px;--head:"Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif;--font:"Plus Jakarta Sans",system-ui,sans-serif}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;font:15px/1.55 var(--font);background:var(--bg);color:var(--txt);padding-bottom:env(safe-area-inset-bottom)}
 h1,h2,h3{font-family:var(--head);margin:0;line-height:1.02;letter-spacing:-.025em}
@@ -72,6 +74,7 @@ nav a:hover,nav button:hover{background:rgba(255,255,255,.14)}
 .opt{display:flex;justify-content:space-between;width:100%;padding:15px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 2px var(--line);margin:6px 0;font-weight:600}.opt:hover{box-shadow:inset 0 0 0 2px var(--brand)}
 .field{display:grid;gap:5px;margin:11px 0;min-width:0}.field>label{font-size:12.5px;font-weight:600;color:var(--mut)}
 .field input,.field textarea,.field select,.finput{width:100%;padding:13px;border:2px solid var(--line);border-radius:12px;background:var(--card);outline:0;min-width:0}
+.field input[type=color]{padding:4px;height:48px;cursor:pointer}
 .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--brand)}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.fg .full{grid-column:1/-1}
 .toast{position:fixed;bottom:calc(86px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;z-index:90;display:none;max-width:92%;font-weight:600;text-align:center}
@@ -124,7 +127,10 @@ const API_KEY = "AIzaSyCDfl7Ncs3Qs6aTtcuh406kOomJgiRX2pU";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls = { get(k,d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} } };
-let cfg = ls.get("cfg", null) || {companyName:"", primaryColor:"#d62828", darkColor:"#2b0f0f", accentColor:"#f0a202", currency:"USD", deliveryFee:"0"};
+/* Default colours. Empty or missing values from the server fall back to these, so every device shows the same colours. */
+const DEF = {companyName:"", primaryColor:"#d62828", darkColor:"#2b0f0f", accentColor:"#f0a202", textColor:"#2b1d17", bgColor:"#fbf6ef", cardColor:"#ffffff", currency:"USD", deliveryFee:"0"};
+const mergeCfg = c => { const o = {...DEF}; for (const k in (c || {})) if (c[k] !== "" && c[k] != null) o[k] = c[k]; return o };
+let cfg = mergeCfg(ls.get("cfg", null));
 let menu = ls.get("menu", []), cart = ls.get("cart", []), tok = ls.get("tok", ""), me = ls.get("me", null), type = "takeaway", geo = null, cat = "All", query = "";
 const isP = p => /protein/i.test(p.tag), isS = p => /starch/i.test(p.tag);
 const money = n => ({USD:"$",ZiG:"ZiG ",ZWL:"ZWL "}[cfg.currency] || "$") + (+n || 0).toFixed(2);
@@ -161,6 +167,7 @@ const ico = n => '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" st
 function applyCfg(){
   const R = document.documentElement.style;
   R.setProperty("--brand", cfg.primaryColor); R.setProperty("--ink", cfg.darkColor); R.setProperty("--accent", cfg.accentColor);
+  R.setProperty("--txt", cfg.textColor); R.setProperty("--bg", cfg.bgColor); R.setProperty("--card", cfg.cardColor);
   document.querySelector('meta[name=theme-color]').content = cfg.primaryColor;
   document.title = (cfg.companyName || "Order online") + " | Order online";
   $("brand").innerHTML = (/^https:/.test(cfg.logoUrl || "") ? '<img src="' + esc(cfg.logoUrl) + '" alt="">' : "") + "<span>" + esc(cfg.companyName) + "</span>";
@@ -316,20 +323,23 @@ $("loginForm").onsubmit = async e => {
   catch (ex){ $("lerr").textContent = ex.message } finally { b.disabled = false }
 };
 const ADM = [
-  ["Look and feel", [["companyName", "Business name"], ["tagline", "Tagline"], ["heroTitle", "Homepage headline"], ["description", "Short description", "area"], ["primaryColor", "Main colour", "color"], ["darkColor", "Dark colour", "color"], ["accentColor", "Accent colour", "color"], ["logoUrl", "Logo link (https://...)"]]],
+  ["Look and feel", [["companyName", "Business name"], ["tagline", "Tagline"], ["heroTitle", "Homepage headline"], ["description", "Short description", "area"], ["primaryColor", "Main colour", "color"], ["darkColor", "Dark colour (header, footer)", "color"], ["accentColor", "Accent colour", "color"], ["textColor", "Text colour", "color"], ["bgColor", "Page background colour", "color"], ["cardColor", "Card colour", "color"], ["logoUrl", "Logo link (https://...)"]]],
   ["Contact and map", [["phone", "Phone"], ["whatsapp", "WhatsApp"], ["address", "Restaurant address"], ["lat", "Restaurant latitude"], ["lng", "Restaurant longitude"], ["mapsKey", "Google Maps key"]]],
   ["Money", [["currency", "Currency", "sel"], ["deliveryFee", "Delivery fee"]]]
 ];
 let admTab = 0;
 function viewAdmin(){
   $("admSide").innerHTML = ADM.map((t, i) => `<a href="#/admin" data-a="${i}" class="${i === admTab ? "on" : ""}">${t[0]}</a>`).join("");
-  $("admBody").innerHTML = `<form class="card2" id="admForm" style="margin-top:0"><p class="mut" style="margin-top:0">Products and prices come from the point of sale. Nothing here changes stock or the menu.</p><div class="fg">${ADM[admTab][1].map(([k, l, t]) => `<div class="field ${t === "area" ? "full" : ""}"><label>${l}</label>${t === "area" ? `<textarea name="${k}">${esc(cfg[k])}</textarea>` : t === "sel" ? `<select name="${k}">${["USD", "ZiG", "ZWL"].map(c => `<option ${cfg[k] === c ? "selected" : ""}>${c}</option>`).join("")}</select>` : `<input name="${k}" type="${t || "text"}" value="${esc(cfg[k])}">`}</div>`).join("")}</div>${admTab === 1 ? '<button type="button" class="btn alt sm" id="here">Use my current location for the restaurant</button><br><br>' : ""}<button class="btn">Save changes</button></form>`;
+  $("admBody").innerHTML = `<form class="card2" id="admForm" style="margin-top:0"><p class="mut" style="margin-top:0">Products and prices come from the point of sale. Nothing here changes stock or the menu.</p><div class="fg">${ADM[admTab][1].map(([k, l, t]) => `<div class="field ${t === "area" ? "full" : ""}"><label>${l}</label>${t === "area" ? `<textarea name="${k}">${esc(cfg[k])}</textarea>` : t === "sel" ? `<select name="${k}">${["USD", "ZiG", "ZWL"].map(c => `<option ${cfg[k] === c ? "selected" : ""}>${c}</option>`).join("")}</select>` : `<input name="${k}" type="${t || "text"}" value="${esc(cfg[k])}">`}</div>`).join("")}</div>${admTab === 1 ? '<button type="button" class="btn alt sm" id="here">Use my current location for the restaurant</button><br><br>' : ""}${admTab === 0 ? '<button type="button" class="btn alt sm" id="resetCol">Reset colours to default</button><br><br>' : ""}<button class="btn">Save changes</button></form>`;
 }
 $("admSide").addEventListener("click", e => { const a = e.target.closest("[data-a]"); if (!a) return; e.preventDefault(); admTab = +a.dataset.a; viewAdmin() });
-$("admBody").addEventListener("click", e => { if (e.target.id === "here") navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { document.querySelector("[name=lat]").value = p.coords.latitude.toFixed(6); document.querySelector("[name=lng]").value = p.coords.longitude.toFixed(6) }, () => toast("Could not read your location.")) });
+$("admBody").addEventListener("click", e => {
+  if (e.target.id === "here") navigator.geolocation && navigator.geolocation.getCurrentPosition(p => { document.querySelector("[name=lat]").value = p.coords.latitude.toFixed(6); document.querySelector("[name=lng]").value = p.coords.longitude.toFixed(6) }, () => toast("Could not read your location."));
+  if (e.target.id === "resetCol") ["primaryColor", "darkColor", "accentColor", "textColor", "bgColor", "cardColor"].forEach(k => { const i = document.querySelector("[name=" + k + "]"); if (i) i.value = DEF[k] });
+});
 $("admBody").addEventListener("submit", async e => {
   e.preventDefault(); const b = e.submitter; b.disabled = true;
-  try { const r = await api("saveConfig", {config:Object.fromEntries(new FormData(e.target))}); cfg = r.config; ls.set("cfg", cfg); applyCfg(); toast("Saved. Your changes are live.") } catch (ex){ toast(ex.message) } finally { b.disabled = false }
+  try { const r = await api("saveConfig", {config:Object.fromEntries(new FormData(e.target))}); cfg = mergeCfg(r.config); ls.set("cfg", cfg); applyCfg(); toast("Saved. Your changes are live.") } catch (ex){ toast(ex.message) } finally { b.disabled = false }
 });
 
 /* Driver: list of kitchen-processed orders; picking one opens the in-page navigation panel and starts the 5 second live ping. */
@@ -405,7 +415,7 @@ addEventListener("hashchange", router);
 
 (async function boot(){
   staffUi(); applyCfg(); renderMenu(); saveCart(); router();
-  try { const r = await api("config"); cfg = r.config; menu = r.menu; ls.set("cfg", cfg); ls.set("menu", menu); applyCfg(); renderMenu(); saveCart() }
+  try { const r = await api("config"); cfg = mergeCfg(r.config); menu = r.menu; ls.set("cfg", cfg); ls.set("menu", menu); applyCfg(); renderMenu(); saveCart() }
   catch (e){ if (!menu.length) $("products").innerHTML = '<div class="empty"><b>Cannot load the menu</b>' + esc(e.message) + '<br><br><button class="btn" onclick="location.reload()">Reload</button></div>' }
 })();
 </script>
